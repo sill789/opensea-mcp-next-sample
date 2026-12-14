@@ -13,8 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "OpenSea MCP Demo App",
-  description: "A demo app for the OpenSea MCP",
+  title: "เงินไว | สินเชื่อรายเดือน ใช้แค่บัตรประชาชน",
+  description:
+    "สมัครสินเชื่อรายเดือนออนไลน์ด้วยบัตรประชาชนใบเดียว รู้ผลไว เงินเข้าบัญชีไม่เกิน 30 นาทีหลังอนุมัติ ผ่อน 6–24 เดือน",
 };
 
 export default function RootLayout({
@@ -23,7 +24,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="th">
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
