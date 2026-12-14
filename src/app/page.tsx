@@ -1,227 +1,314 @@
-'use client';
+import Link from "next/link";
+import LoanCalculator from "@/components/loan-calculator";
+import SiteFooter from "@/components/site-footer";
+import SiteHeader from "@/components/site-header";
+import { LOAN_PRODUCT, calculateLoan, formatTHB } from "@/lib/loan";
 
-import { useChat } from '@ai-sdk/react';
-import { DefaultChatTransport, lastAssistantMessageIsCompleteWithToolCalls } from 'ai';
-import { useMemo, useState } from 'react';
+const HIGHLIGHTS = [
+  {
+    title: "ใช้แค่บัตรประชาชน",
+    detail: "สมัครออนไลน์ด้วยเลขบัตรประชาชน 13 หลัก ไม่ต้องใช้สลิปเงินเดือน",
+  },
+  {
+    title: "รู้ผลไว",
+    detail: "ระบบตรวจสอบอัตโนมัติ แจ้งผลอนุมัติให้ทราบทันที",
+  },
+  {
+    title: "เงินเข้าบัญชีไม่เกิน 30 นาที",
+    detail: "หลังอนุมัติ โอนเข้าบัญชีธนาคารที่ท่านแจ้งไว้",
+  },
+];
 
-export default function Chat() {
-  const [input, setInput] = useState('');
-  const [expandedToolCalls, setExpandedToolCalls] = useState<Record<string, boolean>>({});
+const STEPS = [
+  {
+    step: "1",
+    title: "กรอกเลขบัตรประชาชน",
+    detail: "กรอกข้อมูลส่วนตัว วงเงิน และบัญชีรับเงิน ใช้เวลาไม่ถึง 3 นาที",
+  },
+  {
+    step: "2",
+    title: "รอผลอนุมัติ",
+    detail: "ระบบยืนยันตัวตนและประเมินวงเงินอัตโนมัติ รู้ผลไว",
+  },
+  {
+    step: "3",
+    title: "รับเงินเข้าบัญชี",
+    detail: "เมื่ออนุมัติแล้ว เงินเข้าบัญชีไม่เกิน 30 นาที",
+  },
+];
 
-  const { messages, sendMessage, status, error } = useChat({
-    transport: new DefaultChatTransport({ api: '/api/chat' }),
-    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
-  });
+const REQUIREMENTS = [
+  "อายุ 20 – 60 ปี",
+  "สัญชาติไทย มีบัตรประชาชน",
+  `รายได้ประจำขั้นต่ำ ${formatTHB(LOAN_PRODUCT.minIncome)} ต่อเดือน`,
+  "มีบัญชีธนาคารที่ใช้รับเงิน",
+];
 
-  const lastAssistant = useMemo(() => {
-    for (let i = messages.length - 1; i >= 0; i--) {
-      if (messages[i].role === 'assistant') return messages[i];
-    }
-    return undefined;
-  }, [messages]);
+const FAQS = [
+  {
+    q: "ต้องใช้เอกสารอะไรบ้าง",
+    a: "ใช้แค่บัตรประชาชนใบเดียว กรอกเลขบัตรประชาชน 13 หลัก และข้อมูลบัญชีรับเงิน ไม่ต้องแนบสลิปเงินเดือนหรือเอกสารเพิ่มเติม",
+  },
+  {
+    q: "รู้ผลเร็วแค่ไหน",
+    a: "ระบบตรวจสอบข้อมูลอัตโนมัติ ท่านจะเห็นผลอนุมัติได้ทันทีหลังส่งคำขอ และติดตามสถานะได้ที่หน้าสถานะคำขอ",
+  },
+  {
+    q: "เงินเข้าบัญชีเมื่อไร",
+    a: "เมื่อคำขอได้รับอนุมัติ ระบบจะโอนเงินเข้าบัญชีธนาคารที่ท่านแจ้งไว้ไม่เกิน 30 นาที",
+  },
+  {
+    q: "ผ่อนได้กี่เดือน ดอกเบี้ยเท่าไร",
+    a: `ผ่อนได้ 6, 12, 18 หรือ 24 เดือน ดอกเบี้ยคงที่ ${(LOAN_PRODUCT.ratePerMonth * 100).toFixed(2)}% ต่อเดือน ค่างวดเท่ากันทุกเดือน`,
+  },
+  {
+    q: "มีค่าธรรมเนียมการสมัครไหม",
+    a: "ไม่มีค่าธรรมเนียมการสมัคร ไม่มีค่าใช้จ่ายก่อนได้รับเงิน",
+  },
+];
 
-  const isReasoning = useMemo(() => {
-    if (!lastAssistant) return false;
-    return (
-      lastAssistant.parts?.some(part => part.type === 'reasoning') &&
-      (status === 'submitted' || status === 'streaming')
-    );
-  }, [lastAssistant, status]);
-
-  function toggleToolCall(id: string) {
-    setExpandedToolCalls(prev => ({ ...prev, [id]: !prev[id] }));
-  }
+export default function HomePage() {
+  const sample = calculateLoan(50_000, 12);
 
   return (
-    <div className={`flex flex-col w-full ${messages.length === 0 ? 'max-w-5xl' : 'max-w-md'} py-24 mx-auto stretch`}>
-      {/* Zero state */}
-      {messages.length === 0 && (
-        <div className="mb-8">
-          <h1 className="text-2xl font-semibold text-center mb-6">OpenSea Assistant</h1>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-4">
-              <div className="text-sm font-semibold mb-3">Examples</div>
-              <div className="space-y-2">
-                {[
-                  'Which NFT collections are trending in the last 24h?',
-                  'Show top NFT collections by volume this week.',
-                  "What's the floor price and 24h volume for Pudgy Penguins?",
-                  'Find BAYC NFTs with gold traits.',
-                ].map(q => (
-                  <button
-                    key={q}
-                    type="button"
-                    className="w-full text-left text-sm px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900"
-                    onClick={() => sendMessage({ text: q })}
-                    disabled={status !== 'ready'}
-                  >
-                    {q}
-                  </button>
-                ))}
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      <SiteHeader />
+
+      <main>
+        {/* Hero */}
+        <section className="relative overflow-hidden border-b border-slate-200 bg-white">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -right-40 -top-40 h-[420px] w-[420px] rounded-full bg-emerald-100 blur-3xl"
+          />
+          <div className="relative mx-auto grid w-full max-w-6xl gap-12 px-5 py-14 sm:py-20 lg:grid-cols-2 lg:items-center">
+            <div>
+              <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                สินเชื่อรายเดือน วงเงินสูงสุด {formatTHB(LOAN_PRODUCT.maxAmount)}
+              </span>
+
+              <h1 className="mt-5 text-4xl font-bold leading-[1.15] tracking-tight text-slate-900 sm:text-5xl">
+                เงินกู้รายเดือน
+                <br />
+                <span className="text-emerald-700">ใช้แค่บัตรประชาชนใบเดียว</span>
+              </h1>
+
+              <p className="mt-5 max-w-xl text-lg leading-relaxed text-slate-600">
+                กรอกเลขบัตรประชาชน 13 หลัก รู้ผลไว และรับเงินเข้าบัญชี
+                ไม่เกิน 30 นาทีหลังอนุมัติ ผ่อนสบายเป็นรายเดือน
+              </p>
+
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                <Link
+                  href="/apply"
+                  className="rounded-xl bg-emerald-600 px-7 py-3.5 text-center font-semibold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700"
+                >
+                  สมัครรับเงินกู้
+                </Link>
+                <Link
+                  href="#calculator"
+                  className="rounded-xl border border-slate-300 bg-white px-7 py-3.5 text-center font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
+                >
+                  คำนวณค่างวด
+                </Link>
               </div>
+
+              <p className="mt-4 text-sm text-slate-500">
+                ผ่อน 6 – 24 เดือน · ดอกเบี้ยคงที่{" "}
+                {(LOAN_PRODUCT.ratePerMonth * 100).toFixed(2)}% ต่อเดือน
+              </p>
             </div>
-            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-4">
-              <div className="text-sm font-semibold mb-3">Quick actions</div>
-              <div className="space-y-2">
-                {[
-                  'Show top tokens by 24h volume on Ethereum.',
-                  'Which tokens are trending on Base today?',
-                  'Search collections named "Bored Ape".',
-                  'Get a swap quote to trade 1 ETH to USDC on Ethereum.',
-                ].map(q => (
-                  <button
-                    key={q}
-                    type="button"
-                    className="w-full text-left text-sm px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900"
-                    onClick={() => sendMessage({ text: q })}
-                    disabled={status !== 'ready'}
-                  >
-                    {q}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-4">
-              <div className="text-sm font-semibold mb-3">Wallet & items</div>
-              <div className="space-y-2">
-                {[
-                  'Show NFT holdings for a wallet (you can ask me for the address).',
-                  'List token balances for a wallet.',
-                  'Get details for the BONK token.',
-                  'How active is the Doodles collection today?',
-                ].map(q => (
-                  <button
-                    key={q}
-                    type="button"
-                    className="w-full text-left text-sm px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900"
-                    onClick={() => sendMessage({ text: q })}
-                    disabled={status !== 'ready'}
-                  >
-                    {q}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-      {/* Messages */}
-      {messages.map(message => (
-        <div key={message.id} className="whitespace-pre-wrap text-sm leading-6 mb-4">
-          <div className="font-semibold mb-1">{message.role === 'user' ? 'User' : 'AI'}</div>
-          {message.parts.map((part, i) => {
-            const key = `${message.id}-${i}`;
-            switch (part.type) {
-              case 'text':
-                return (
-                  <div key={key} className="text-zinc-900 dark:text-zinc-100">
-                    {part.text}
+
+            {/* Approval card */}
+            <div className="lg:justify-self-end">
+              <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_30px_80px_-40px_rgba(15,23,42,0.45)]">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-semibold text-slate-500">
+                    วงเงินอนุมัติ
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    อนุมัติแล้ว
+                  </span>
+                </div>
+
+                <p className="mt-2 text-4xl font-bold tracking-tight text-slate-900">
+                  {formatTHB(sample.principal)}
+                </p>
+
+                <dl className="mt-6 space-y-3 border-t border-slate-100 pt-5 text-sm">
+                  <div className="flex justify-between">
+                    <dt className="text-slate-500">ค่างวดต่อเดือน</dt>
+                    <dd className="font-semibold text-slate-900">
+                      {formatTHB(sample.monthly)}
+                    </dd>
                   </div>
-                );
-              case 'reasoning':
-                // Do not show raw reasoning content; just an indicator elsewhere
-                return <div key={key} />;
-              default: {
-                // Handle tool parts generically (covers both dynamic-tool and tool-<name>)
-                const p: any = part as any;
-                if (p && (p.toolCallId != null || String(p.type || '').startsWith('tool-') || p.type === 'dynamic-tool')) {
-                  const callId: string = p.toolCallId ?? `${message.id}-${i}`;
-                  const expanded = expandedToolCalls[callId] ?? false;
-                  const toolName: string = p.toolName ?? String(p.type || '').replace(/^tool-/, '') ?? 'tool';
-                  const state = p.state as string | undefined;
-                  const stateLabel = state === 'input-streaming'
-                    ? 'Running'
-                    : state === 'input-available'
-                      ? 'Pending'
-                      : state === 'output-available'
-                        ? 'Done'
-                        : state === 'output-error'
-                          ? 'Error'
-                          : (state ?? '');
+                  <div className="flex justify-between">
+                    <dt className="text-slate-500">ระยะเวลาผ่อน</dt>
+                    <dd className="font-semibold text-slate-900">12 เดือน</dd>
+                  </div>
+                  <div className="flex justify-between">
+                    <dt className="text-slate-500">โอนเข้าบัญชี</dt>
+                    <dd className="font-semibold text-emerald-700">ภายใน 12 นาที</dd>
+                  </div>
+                </dl>
 
-                  return (
-                    <div key={key} className="border border-zinc-200 dark:border-zinc-800 rounded-md mt-2">
-                      <button
-                        type="button"
-                        onClick={() => toggleToolCall(callId)}
-                        className="w-full flex items-center justify-between px-3 py-2 text-left hover:bg-zinc-50 dark:hover:bg-zinc-900"
-                      >
-                        <span className="font-medium">Tool: {toolName}</span>
-                        <span className="text-xs text-zinc-500">{stateLabel}</span>
-                      </button>
-                      {expanded && (
-                        <div className="px-3 pb-3 space-y-2">
-                          {state && (
-                            <div className="text-xs text-zinc-500">State: {state}</div>
-                          )}
-                          {p.input != null && (
-                            <div>
-                              <div className="text-xs font-semibold mb-1">Input</div>
-                              <pre className="text-xs bg-zinc-50 dark:bg-zinc-900 p-2 rounded overflow-auto">
-{JSON.stringify(p.input, null, 2)}
-                              </pre>
-                            </div>
-                          )}
-                          {p.output != null && (
-                            <div>
-                              <div className="text-xs font-semibold mb-1">Output</div>
-                              <pre className="text-xs bg-zinc-50 dark:bg-zinc-900 p-2 rounded overflow-auto">
-{JSON.stringify(p.output, null, 2)}
-                              </pre>
-                            </div>
-                          )}
-                          {p.errorText && (
-                            <div>
-                              <div className="text-xs font-semibold mb-1">Error</div>
-                              <div className="text-xs text-red-600">{p.errorText}</div>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                }
-                return <div key={key} />;
-              }
-            }
-          })}
-        </div>
-      ))}
-
-      {/* Reasoning indicator */}
-      {isReasoning && (
-        <div className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 mb-3">
-          <div className="h-2 w-2 rounded-full bg-zinc-400 animate-pulse" />
-          <div className="rounded-md px-2 py-1 bg-zinc-100 dark:bg-zinc-900 shimmer">
-            Reasoning…
+                <div className="mt-6 rounded-2xl bg-slate-50 p-4">
+                  <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+                    <span>สถานะการโอนเงิน</span>
+                    <span>เสร็จสิ้น</span>
+                  </div>
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200">
+                    <div className="h-full w-full rounded-full bg-emerald-500" />
+                  </div>
+                  <p className="mt-3 text-xs text-slate-500">
+                    xxx-x-x4821 · ธนาคารกสิกรไทย
+                  </p>
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
-      )}
+        </section>
 
-      {error && (
-        <div className="text-xs text-red-600 mb-2">Something went wrong.</div>
-      )}
+        {/* Highlights */}
+        <section className="mx-auto w-full max-w-6xl px-5 py-12">
+          <div className="grid gap-4 sm:grid-cols-3">
+            {HIGHLIGHTS.map((item) => (
+              <div
+                key={item.title}
+                className="rounded-2xl border border-slate-200 bg-white p-5"
+              >
+                <h3 className="font-semibold text-slate-900">{item.title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-500">
+                  {item.detail}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
 
-      {/* Spacer to prevent messages from being hidden behind the fixed input */}
-      <div className="h-28" />
+        {/* Calculator */}
+        <section id="calculator" className="mx-auto w-full max-w-6xl px-5 pb-4">
+          <LoanCalculator />
+        </section>
 
-      <form
-        onSubmit={e => {
-          e.preventDefault();
-          if (input.trim()) {
-            sendMessage({ text: input });
-            setInput('');
-          }
-        }}
-      >
-        <input
-          className="fixed z-50 bg-white dark:bg-zinc-900 bottom-8 left-1/2 -translate-x-1/2 w-full max-w-md px-4 py-3 border border-zinc-300 dark:border-zinc-800 rounded-xl shadow-2xl"
-          value={input}
-          placeholder={status === 'ready' ? 'Say something…' : 'Thinking…'}
-          onChange={e => setInput(e.currentTarget.value)}
-          disabled={status !== 'ready'}
-        />
-      </form>
+        {/* Steps */}
+        <section className="mx-auto w-full max-w-6xl px-5 py-16">
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+            สมัครง่าย 3 ขั้นตอน
+          </h2>
+          <p className="mt-2 text-slate-600">
+            ใช้เวลาทั้งหมดไม่ถึง 30 นาที นับจากเริ่มสมัครจนเงินเข้าบัญชี
+          </p>
+
+          <div className="mt-8 grid gap-4 md:grid-cols-3">
+            {STEPS.map((item) => (
+              <div
+                key={item.step}
+                className="relative rounded-2xl border border-slate-200 bg-white p-6"
+              >
+                <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-50 text-sm font-bold text-emerald-700">
+                  {item.step}
+                </span>
+                <h3 className="mt-4 font-semibold text-slate-900">{item.title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-500">
+                  {item.detail}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Eligibility */}
+        <section className="border-y border-slate-200 bg-white">
+          <div className="mx-auto grid w-full max-w-6xl gap-8 px-5 py-14 md:grid-cols-2">
+            <div>
+              <h2 className="text-2xl font-bold tracking-tight text-slate-900">
+                คุณสมบัติผู้สมัคร
+              </h2>
+              <ul className="mt-5 space-y-3">
+                {REQUIREMENTS.map((item) => (
+                  <li key={item} className="flex items-start gap-3 text-slate-700">
+                    <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-emerald-100 text-[11px] font-bold text-emerald-700">
+                      ✓
+                    </span>
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="rounded-2xl bg-slate-50 p-6">
+              <h3 className="font-semibold text-slate-900">ตัวอย่างการผ่อนชำระ</h3>
+              <p className="mt-1 text-sm text-slate-500">
+                วงเงิน {formatTHB(sample.principal)} ผ่อน 12 เดือน
+              </p>
+              <dl className="mt-4 space-y-2.5 text-sm">
+                <div className="flex justify-between">
+                  <dt className="text-slate-500">ค่างวดต่อเดือน</dt>
+                  <dd className="font-semibold">{formatTHB(sample.monthly)}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-slate-500">ดอกเบี้ยรวม</dt>
+                  <dd className="font-semibold">{formatTHB(sample.interest)}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-slate-500">ยอดชำระรวม</dt>
+                  <dd className="font-semibold">{formatTHB(sample.total)}</dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+        </section>
+
+        {/* FAQ */}
+        <section className="mx-auto w-full max-w-3xl px-5 py-16">
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900">
+            คำถามที่พบบ่อย
+          </h2>
+          <div className="mt-6 space-y-3">
+            {FAQS.map((item) => (
+              <details
+                key={item.q}
+                className="group rounded-2xl border border-slate-200 bg-white p-5"
+              >
+                <summary className="cursor-pointer list-none font-semibold text-slate-900 marker:hidden">
+                  <span className="flex items-center justify-between gap-4">
+                    {item.q}
+                    <span className="text-slate-400 transition group-open:rotate-45">
+                      +
+                    </span>
+                  </span>
+                </summary>
+                <p className="mt-3 text-sm leading-relaxed text-slate-600">
+                  {item.a}
+                </p>
+              </details>
+            ))}
+          </div>
+        </section>
+
+        {/* CTA */}
+        <section className="mx-auto w-full max-w-6xl px-5 pb-16">
+          <div className="rounded-3xl bg-gradient-to-br from-emerald-700 to-teal-800 px-6 py-12 text-center text-white sm:px-12">
+            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+              พร้อมรับเงินภายใน 30 นาที?
+            </h2>
+            <p className="mx-auto mt-3 max-w-xl text-emerald-50">
+              ใช้แค่บัตรประชาชนใบเดียว กรอกข้อมูลไม่ถึง 3 นาที แล้วรอรับเงินเข้าบัญชี
+            </p>
+            <Link
+              href="/apply"
+              className="mt-7 inline-block rounded-xl bg-white px-8 py-3.5 font-semibold text-emerald-800 shadow-sm transition hover:bg-emerald-50"
+            >
+              เริ่มสมัครเลย
+            </Link>
+          </div>
+        </section>
+      </main>
+
+      <SiteFooter />
     </div>
   );
 }
